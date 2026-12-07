@@ -385,11 +385,11 @@
 
   function videoConstraints() {
     // Chiede un formato verticale quando il telefono è in piedi, così l'immagine non viene stirata
-    const portrait = window.innerHeight > window.innerWidth;
+    // La pagina è pensata in orizzontale: si chiede sempre un formato largo
     return {
       facingMode: { ideal: S.facing },
-      width: { ideal: portrait ? 1080 : 1920 },
-      height: { ideal: portrait ? 1920 : 1080 },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
       frameRate: { ideal: 30 },
       zoom: true
     };
@@ -811,6 +811,29 @@
     if (isPlus(e) && S.zoomDir === 1) { S.zoomDir = 0; pokeDial(); }
     if (isMinus(e) && S.zoomDir === -1) { S.zoomDir = 0; pokeDial(); }
   });
+
+  /* Se il telefono viene ruotato e la camera resta in verticale, la riapre nel formato largo */
+  let rotTimer = 0;
+  function fixOrientation() {
+    clearTimeout(rotTimer);
+    rotTimer = setTimeout(async () => {
+      if (!S.running || S.recorder || S.busy || S.starting) return;
+      const land = window.innerWidth > window.innerHeight;
+      if (land && vid.videoHeight > vid.videoWidth) {
+        S.starting = true;
+        try { await startCamera(false); } catch (e) { /* resta com'è */ }
+        S.starting = false;
+      }
+    }, 500);
+  }
+  window.addEventListener('orientationchange', fixOrientation);
+  window.addEventListener('resize', fixOrientation);
+
+  /* Tieni il focus sulla pagina così la tastiera Bluetooth risponde subito */
+  document.body.tabIndex = -1;
+  const grab = () => { try { window.focus(); if (document.activeElement === document.body || !document.activeElement) document.body.focus({ preventScroll: true }); } catch (e) { /* ok */ } };
+  window.addEventListener('pointerdown', grab, true);
+  window.addEventListener('load', grab);
 
   window.addEventListener('blur', () => { S.zoomDir = 0; pokeDial(); });
   document.addEventListener('visibilitychange', () => {
