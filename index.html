@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -7,11 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Scatto">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
 <title>Scatto da Tastiera</title>
 <style>
-  /* Layout: mirino sotto l'isola dinamica, quadrante zoom sul mirino, in basso modalità e comandi come l'app Fotocamera. */
+  /* Layout: viewfinder, zoom dial over it, mode labels and controls like the native Camera app. */
   :root {
     --bg: #000;
     --panel: #1c1c1e;
@@ -216,27 +218,27 @@
     <div class="grid" id="grid" hidden></div>
 
     <div class="hud">
-      <div class="pill info" aria-label="Risoluzione e fotogrammi al secondo">
+      <div class="pill info" aria-label="Resolution and frame rate">
         <span class="k">RES</span><b id="res">HD</b>
         <span class="sep"></span>
         <span class="k">FPS</span><b id="fps">30</b>
       </div>
       <div class="pill recpill" id="rec" hidden><span class="dot"></span><span id="timer">00:00</span></div>
       <div class="pill tools">
-        <button class="tool" id="gridBtn" type="button" aria-pressed="false" aria-label="Griglia">
+        <button class="tool" id="gridBtn" type="button" aria-pressed="false" aria-label="Grid">
           <svg viewBox="0 0 24 24"><path d="M8.5 3.5v17M15.5 3.5v17M3.5 8.5h17M3.5 15.5h17"/></svg>
         </button>
-        <button class="tool on" id="filterBtn" type="button" aria-pressed="true" aria-label="Filtro vintage">
+        <button class="tool on" id="filterBtn" type="button" aria-pressed="true" aria-label="Vintage filter">
           <svg viewBox="0 0 24 24"><circle cx="9" cy="9.5" r="5"/><circle cx="15.5" cy="9.5" r="5"/><circle cx="12.2" cy="15" r="5"/></svg>
         </button>
-        <button class="tool" id="mirrorBtn" type="button" aria-pressed="false" aria-label="Specchio">
+        <button class="tool" id="mirrorBtn" type="button" aria-pressed="false" aria-label="Mirror">
           <svg viewBox="0 0 24 24"><path d="M12 3.5v17" stroke-dasharray="2.2 2.6"/><path d="M9 7.5 3.8 17H9zM15 7.5 20.2 17H15z"/></svg>
         </button>
       </div>
     </div>
 
     <div class="dialbox" id="dialbox">
-      <svg viewBox="0 0 800 420" role="img" aria-label="Selettore zoom">
+      <svg viewBox="0 0 800 420" role="img" aria-label="Zoom dial">
         <circle class="dialbg" cx="400" cy="400" r="380"/>
         <g id="dialRot"></g>
         <polygon class="pointer" points="391,22 409,22 400,38"/>
@@ -252,13 +254,13 @@
   </div>
 
   <div class="controls">
-    <div class="modes" aria-label="Modalità attiva">
-      <span id="modeVideo">VIDEO</span><span id="modeFoto" class="on">FOTO</span>
+    <div class="modes" aria-label="Active mode">
+      <span id="modeVideo">VIDEO</span><span id="modeFoto" class="on">PHOTO</span>
     </div>
     <div class="row">
-      <button class="thumb" id="thumb" type="button" aria-label="Guarda l'ultima foto"></button>
-      <button class="shutter" id="shutter" type="button" aria-label="Scatta"><span></span></button>
-      <button class="flip" id="flipBtn" type="button" aria-label="Cambia camera">
+      <button class="thumb" id="thumb" type="button" aria-label="View last photo"></button>
+      <button class="shutter" id="shutter" type="button" aria-label="Shutter"><span></span></button>
+      <button class="flip" id="flipBtn" type="button" aria-label="Switch camera">
         <svg viewBox="0 0 24 24"><path d="M19.5 9.5A8 8 0 0 0 5.2 7.2M4.5 14.5a8 8 0 0 0 14.3 2.3"/><path d="M5.5 3.5v4h4M18.5 20.5v-4h-4"/></svg>
       </button>
     </div>
@@ -266,13 +268,13 @@
 
   <section class="gate" id="gate">
     <svg class="gicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>
-    <p id="gateMsg">Consenti l'accesso a fotocamera e microfono per iniziare.</p>
-    <button class="go" id="gateBtn" type="button" hidden>Riprova</button>
+    <p id="gateMsg">Allow access to the camera and microphone to start.</p>
+    <button class="go" id="gateBtn" type="button" hidden>Try again</button>
   </section>
 </div>
 <div class="rotate" aria-live="polite">
   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>
-  <p>Ruota il telefono in orizzontale</p>
+  <p>Rotate your phone to landscape</p>
 </div>
 <video id="vid" playsinline muted autoplay></video>
 
@@ -320,7 +322,7 @@
   /* ---------- Quadrante zoom ---------- */
   const NS = 'http://www.w3.org/2000/svg';
   const theta = z => DIAL_K * Math.log2(z);
-  const fmtZoom = z => z.toFixed(1).replace('.', ',') + '×';
+  const fmtZoom = z => z.toFixed(1) + '×';
   const pt = (r, a) => { const t = a * Math.PI / 180; return [400 + r * Math.sin(t), 400 - r * Math.cos(t)]; };
   function mk(tag, attrs) {
     const n = document.createElementNS(NS, tag);
@@ -347,7 +349,7 @@
         class: 'dlabel', 'text-anchor': 'middle',
         transform: 'translate(' + pl[0].toFixed(1) + ' ' + pl[1].toFixed(1) + ') rotate(' + a.toFixed(1) + ')'
       });
-      t.textContent = v === 1 ? '1x' : String(v).replace('.', ',');
+      t.textContent = v === 1 ? '1x' : String(v);
       t.addEventListener('click', () => setZoomTo(v));
       el.dialRot.append(t);
       dialLabels.push({ node: t, th: a });
@@ -356,7 +358,7 @@
 
   function showZoom() {
     el.zoom.textContent = fmtZoom(S.zoom);
-    el.zoomKind.textContent = S.hw ? 'fotocamera' : 'digitale';
+    el.zoomKind.textContent = S.hw ? 'camera' : 'digital';
     const th = theta(S.zoom);
     el.dialRot.setAttribute('transform', 'rotate(' + (-th).toFixed(2) + ' 400 400)');
     dialLabels.forEach(l => l.node.classList.toggle('hide', Math.abs(l.th - th) < 8));
@@ -595,7 +597,7 @@
 
   async function startRec() {
     if (S.busy || S.recorder) return;
-    if (!window.MediaRecorder) { say('Questo browser non registra video.'); return; }
+    if (!window.MediaRecorder) { say('This browser cannot record video.'); return; }
     S.busy = true;
     try {
       const out = cv.captureStream(30);
@@ -605,7 +607,7 @@
           if (t.readyState === 'live') { t.enabled = true; out.addTrack(t); hasAudio = true; }
         });
       }
-      if (!hasAudio) say('Video senza audio: microfono non disponibile.');
+      if (!hasAudio) say('Video without sound: microphone unavailable.');
       const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
       const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : {});
@@ -625,7 +627,7 @@
       S.recTick = setInterval(() => { el.timer.textContent = fmtTime(Date.now() - S.recStart); }, 250);
     } catch (e) {
       setMic(false);
-      say('Non riesco a iniziare il video.');
+      say('Could not start recording.');
     } finally {
       S.busy = false;
     }
@@ -662,9 +664,20 @@
     return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
   }
 
+  /* Salvataggio automatico: scarica ogni scatto senza chiedere (iPhone: cartella Download di File) */
+  let autoSave = true;
+  function downloadFile(blob, kind) {
+    const ext = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('webm') ? 'webm' : kind === 'photo' ? 'jpg' : 'mp4';
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url; a.download = (kind === 'photo' ? 'photo-' : 'video-') + stamp() + '.' + ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+  }
+
   async function save(blob, kind) {
     const ext = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('webm') ? 'webm' : kind === 'photo' ? 'jpg' : 'mp4';
-    const name = (kind === 'photo' ? 'foto-' : 'video-') + stamp() + '.' + ext;
+    const name = (kind === 'photo' ? 'photo-' : 'video-') + stamp() + '.' + ext;
     try {
       const file = new File([blob], name, { type: blob.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -704,7 +717,8 @@
       URL.revokeObjectURL(old.url);
     }
     setThumb(kind, url);
-    say(kind === 'photo' ? 'Foto scattata' : 'Video registrato');
+    say(kind === 'photo' ? 'Photo taken' : 'Video recorded');
+    if (autoSave) downloadFile(blob, kind);
   }
 
   /* ---------- Visualizzatore dell'ultima foto o video ---------- */
@@ -723,7 +737,7 @@
     let m;
     if (item.kind === 'photo') {
       m = document.createElement('img');
-      m.alt = 'Foto scattata';
+      m.alt = 'Photo';
       m.src = item.url;
     } else {
       m = document.createElement('video');
@@ -739,7 +753,7 @@
   }
 
   function openViewer() {
-    if (!shots.length) { say('Non hai ancora scattato nulla'); return; }
+    if (!shots.length) { say('Nothing captured yet'); return; }
     S.zoomDir = 0;
     V.open = true;
     V.index = 0;
@@ -782,9 +796,9 @@
     if (S.wake) { S.wake.release().catch(() => {}); S.wake = null; }
     vid.srcObject = null;
     ctx.clearRect(0, 0, cv.width, cv.height);
-    el.gateMsg.textContent = 'Fotocamera chiusa.';
+    el.gateMsg.textContent = 'Camera closed.';
     el.gateMsg.classList.remove('err');
-    el.gateBtn.textContent = 'Riavvia';
+    el.gateBtn.textContent = 'Restart';
     el.gateBtn.hidden = false;
     el.gate.hidden = false;
   }
@@ -795,9 +809,9 @@
     S.starting = true;
     el.gateBtn.hidden = true;
     el.gateMsg.classList.remove('err');
-    el.gateMsg.textContent = 'Consenti l\'accesso a fotocamera e microfono per iniziare.';
+    el.gateMsg.textContent = 'Allow access to the camera and microphone to start.';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      el.gateMsg.textContent = 'La fotocamera non è disponibile. Apri la pagina da un indirizzo che inizia con https.';
+      el.gateMsg.textContent = 'Camera not available. Open this page from an address that starts with https.';
       el.gateMsg.classList.add('err');
       S.starting = false;
       return;
@@ -809,12 +823,12 @@
     } catch (e) {
       const n = e && e.name;
       el.gateMsg.textContent = n === 'NotAllowedError'
-        ? 'Permesso negato. Consenti la fotocamera per questo sito nelle impostazioni del browser e riprova.'
+        ? 'Permission denied. Allow the camera for this site in your browser settings and try again.'
         : n === 'NotFoundError'
-          ? 'Non trovo nessuna fotocamera su questo dispositivo.'
-          : 'Non riesco ad avviare la fotocamera. Chiudi le altre app che la usano e riprova.';
+          ? 'No camera found on this device.'
+          : 'Could not start the camera. Close other apps using it and try again.';
       el.gateMsg.classList.add('err');
-      el.gateBtn.textContent = 'Riprova';
+      el.gateBtn.textContent = 'Try again';
       el.gateBtn.hidden = false;
     } finally {
       S.starting = false;
@@ -823,10 +837,10 @@
 
   async function flipCamera() {
     if (!S.running) return;
-    if (S.recorder || S.busy) { say('Ferma prima il video'); return; }
+    if (S.recorder || S.busy) { say('Stop the video first'); return; }
     const prev = S.facing;
     S.facing = prev === 'environment' ? 'user' : 'environment';
-    try { await startCamera(false); } catch (e) { say('Non riesco a cambiare camera'); S.facing = prev; }
+    try { await startCamera(false); } catch (e) { say('Could not switch camera'); S.facing = prev; }
   }
 
   /* ---------- Tastiera Bluetooth ---------- */
@@ -852,6 +866,7 @@
     else if (k === 'g') toggleGrid();
     else if (k === 'm') toggleMirror();
     else if (k === 'f') toggleFilter();
+    else if (k === 'd') { autoSave = !autoSave; say(autoSave ? 'Auto-save on' : 'Auto-save off'); }
   });
 
   window.addEventListener('keyup', e => {
@@ -911,4 +926,3 @@
 </script>
 </body>
 </html>
-
