@@ -798,7 +798,7 @@
         if (e.auth) {
           gp.token = null; gp.force = true; gpUI();
           try { localStorage.removeItem('gpTok'); } catch (x) { /* ok */ }
-          say('Session expired: tap the cloud to sign in again', 4000);
+          say('Sign in again: tap the cloud (' + detail + ')', 8000);
           break;
         }
         gp.queue.shift();
@@ -1068,3 +1068,4 @@
 </script>
 </body>
 </html>
+
