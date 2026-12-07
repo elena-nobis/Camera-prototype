@@ -693,6 +693,9 @@
 
   /* ---------- Google Foto: carica ogni scatto nella libreria (solo aggiunta) ---------- */
   const GP_CLIENT = '796398549515-81lak9ct7m7oihtnqqu4ng4j43gu7iv5.apps.googleusercontent.com';
+  // Indirizzo del ponte (Cloudflare Worker) che inoltra le richieste a Google Foto; vuoto = diretto
+  const GP_PROXY = 'https://fragrant-hall-fb14.elenanobis1.workers.dev';
+  const GP_BASE = GP_PROXY || 'https://photoslibrary.googleapis.com';
   const GP_SCOPE = 'https://www.googleapis.com/auth/photoslibrary.appendonly';
   const gp = { token: null, exp: 0, client: null, queue: [], enabled: false, busy: false };
   try {
@@ -763,14 +766,14 @@
     const ext = mime.includes('mp4') ? 'mp4' : mime.includes('webm') ? 'webm' : 'jpg';
     const name = (kind === 'photo' ? 'photo-' : 'video-') + stamp() + '.' + ext;
     const auth = { Authorization: 'Bearer ' + gp.token };
-    const r1 = await fetch('https://photoslibrary.googleapis.com/v1/uploads', {
+    const r1 = await fetch(GP_BASE + '/v1/uploads', {
       method: 'POST',
       headers: Object.assign({ 'Content-type': 'application/octet-stream', 'X-Goog-Upload-Content-Type': mime, 'X-Goog-Upload-Protocol': 'raw' }, auth),
       body: blob
     });
     if (!r1.ok) throw await gpErr(r1, 'upload');
     const uploadToken = await r1.text();
-    const r2 = await fetch('https://photoslibrary.googleapis.com/v1/mediaItems:batchCreate', {
+    const r2 = await fetch(GP_BASE + '/v1/mediaItems:batchCreate', {
       method: 'POST',
       headers: Object.assign({ 'Content-type': 'application/json' }, auth),
       body: JSON.stringify({ newMediaItems: [{ simpleMediaItem: { fileName: name, uploadToken } }] })
