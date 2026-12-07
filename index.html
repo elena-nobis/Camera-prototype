@@ -736,6 +736,7 @@
             say('Tick the Google Photos permission box and try again', 6000);
             return;
           }
+          gp.force = false;
           gp.token = resp.access_token;
           gp.exp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
           gp.enabled = true;
@@ -750,7 +751,8 @@
         error_callback: () => say('Sign-in cancelled')
       });
     }
-    gp.client.requestAccessToken({ prompt: gp.enabled ? '' : 'consent' });
+    gp.client.requestAccessToken({ prompt: (gp.enabled && !gp.force) ? '' : 'consent' });
+    gp.force = false;
   }
 
   async function gpErr(r, step) {
@@ -793,7 +795,12 @@
       catch (e) {
         console.error('Google Photos', e);
         const detail = String((e && e.message) || e).slice(0, 110);
-        if (e.auth) { gp.token = null; gpUI(); say('Session expired: tap the cloud to sign in again', 4000); break; }
+        if (e.auth) {
+          gp.token = null; gp.force = true; gpUI();
+          try { localStorage.removeItem('gpTok'); } catch (x) { /* ok */ }
+          say('Session expired: tap the cloud to sign in again', 4000);
+          break;
+        }
         gp.queue.shift();
         say('Upload failed (' + (e instanceof TypeError ? 'network/blocked' : detail) + ')', 7000);
       }
