@@ -244,10 +244,6 @@
 
     <div class="viewer" id="viewer" hidden>
       <div class="media" id="viewerMedia"></div>
-      <div class="bar">
-        <strong id="viewerInfo"></strong>
-        <button class="vbtn main" id="vClose" type="button">Chiudi</button>
-      </div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </div>
@@ -295,8 +291,8 @@
     gridBtn: $('gridBtn'), mirrorBtn: $('mirrorBtn'),
     zoom: $('zoomRead'), zoomKind: $('zoomKind'), dialbox: $('dialbox'), dialRot: $('dialRot'), shutter: $('shutter'),
     modeVideo: $('modeVideo'), modeFoto: $('modeFoto'), thumb: $('thumb'), flipBtn: $('flipBtn'),
-    toast: $('toast'), viewer: $('viewer'), viewerMedia: $('viewerMedia'), viewerInfo: $('viewerInfo'),
-    vClose: $('vClose')
+    toast: $('toast'), viewer: $('viewer'), viewerMedia: $('viewerMedia'),
+    _: null
   };
 
   const S = {
@@ -682,13 +678,14 @@
     } else {
       m = document.createElement('video');
       m.src = item.url;
-      m.controls = true;
+      m.controls = false;
+      m.loop = true;
+      m.tabIndex = -1;
       m.playsInline = true;
       m.autoplay = true;
     }
     el.viewerMedia.append(m);
     if (item.kind === 'video') m.play().catch(() => {});
-    el.viewerInfo.textContent = (item.kind === 'photo' ? 'Foto ' : 'Video ') + (V.index + 1) + ' di ' + shots.length;
   }
 
   function openViewer() {
@@ -853,7 +850,7 @@
   el.thumb.addEventListener('click', openViewer);
   el.gridBtn.addEventListener('click', toggleGrid);
   el.mirrorBtn.addEventListener('click', toggleMirror);
-  el.vClose.addEventListener('click', closeViewer);
+  el.viewer.addEventListener('click', closeViewer);
 
   buildDial();
   showZoom();
