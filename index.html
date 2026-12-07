@@ -246,8 +246,7 @@
       <div class="media" id="viewerMedia"></div>
       <div class="bar">
         <strong id="viewerInfo"></strong>
-        <button class="vbtn main" id="vSave" type="button">Salva</button>
-        <button class="vbtn" id="vClose" type="button">Chiudi</button>
+        <button class="vbtn main" id="vClose" type="button">Chiudi</button>
       </div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -297,7 +296,7 @@
     zoom: $('zoomRead'), zoomKind: $('zoomKind'), dialbox: $('dialbox'), dialRot: $('dialRot'), shutter: $('shutter'),
     modeVideo: $('modeVideo'), modeFoto: $('modeFoto'), thumb: $('thumb'), flipBtn: $('flipBtn'),
     toast: $('toast'), viewer: $('viewer'), viewerMedia: $('viewerMedia'), viewerInfo: $('viewerInfo'),
-    vSave: $('vSave'), vClose: $('vClose')
+    vClose: $('vClose')
   };
 
   const S = {
@@ -717,11 +716,6 @@
     if (k === 'Escape' || k === 'v' || k === 'V') { e.preventDefault(); closeViewer(); return; }
     if (k === 'ArrowLeft') { e.preventDefault(); V.index = Math.min(shots.length - 1, V.index + 1); renderViewer(); return; }
     if (k === 'ArrowRight') { e.preventDefault(); V.index = Math.max(0, V.index - 1); renderViewer(); return; }
-    if (k === 's' || k === 'S' || k === 'Enter') {
-      e.preventDefault();
-      if (!e.repeat) saveCurrent();
-      return;
-    }
     if (e.code === 'Space' || k === ' ') {
       e.preventDefault();
       const v = el.viewerMedia.querySelector('video');
@@ -836,7 +830,6 @@
   el.thumb.addEventListener('click', openViewer);
   el.gridBtn.addEventListener('click', toggleGrid);
   el.mirrorBtn.addEventListener('click', toggleMirror);
-  el.vSave.addEventListener('click', saveCurrent);
   el.vClose.addEventListener('click', closeViewer);
 
   buildDial();
