@@ -729,6 +729,10 @@
         scope: GP_SCOPE,
         callback: resp => {
           if (!resp || resp.error) { say('Google sign-in failed'); return; }
+          if (google.accounts.oauth2.hasGrantedAllScopes && !google.accounts.oauth2.hasGrantedAllScopes(resp, GP_SCOPE)) {
+            say('Tick the Google Photos permission box and try again', 6000);
+            return;
+          }
           gp.token = resp.access_token;
           gp.exp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
           gp.enabled = true;
@@ -746,6 +750,14 @@
     gp.client.requestAccessToken({ prompt: gp.enabled ? '' : 'consent' });
   }
 
+  async function gpErr(r, step) {
+    let msg = '';
+    try { const j = await r.json(); msg = (j.error && (j.error.message || j.error.status)) || ''; } catch (e) { /* senza corpo */ }
+    const e = new Error(step + ' ' + r.status + (msg ? ': ' + msg : ''));
+    e.auth = r.status === 401;
+    return e;
+  }
+
   async function gpUpload(blob, kind) {
     const mime = kind === 'photo' ? 'image/jpeg' : (blob.type.split(';')[0] || 'video/mp4');
     const ext = mime.includes('mp4') ? 'mp4' : mime.includes('webm') ? 'webm' : 'jpg';
@@ -756,16 +768,17 @@
       headers: Object.assign({ 'Content-type': 'application/octet-stream', 'X-Goog-Upload-Content-Type': mime, 'X-Goog-Upload-Protocol': 'raw' }, auth),
       body: blob
     });
-    if (r1.status === 401 || r1.status === 403) { const e = new Error('auth'); e.auth = true; throw e; }
-    if (!r1.ok) throw new Error('upload ' + r1.status);
+    if (!r1.ok) throw await gpErr(r1, 'upload');
     const uploadToken = await r1.text();
     const r2 = await fetch('https://photoslibrary.googleapis.com/v1/mediaItems:batchCreate', {
       method: 'POST',
       headers: Object.assign({ 'Content-type': 'application/json' }, auth),
       body: JSON.stringify({ newMediaItems: [{ simpleMediaItem: { fileName: name, uploadToken } }] })
     });
-    if (r2.status === 401 || r2.status === 403) { const e = new Error('auth'); e.auth = true; throw e; }
-    if (!r2.ok) throw new Error('create ' + r2.status);
+    if (!r2.ok) throw await gpErr(r2, 'create');
+    const j = await r2.json().catch(() => ({}));
+    const st = j.newMediaItemResults && j.newMediaItemResults[0] && j.newMediaItemResults[0].status;
+    if (st && st.code) { const e = new Error('create: ' + (st.message || st.code)); throw e; }
   }
 
   async function gpFlush() {
@@ -775,8 +788,11 @@
       const item = gp.queue[0];
       try { await gpUpload(item.blob, item.kind); gp.queue.shift(); say('Saved to Google Photos'); }
       catch (e) {
-        if (e.auth) { gp.token = null; gpUI(); break; }
-        gp.queue.shift(); say('Upload failed. Try again.', 3000);
+        console.error('Google Photos', e);
+        const detail = String((e && e.message) || e).slice(0, 110);
+        if (e.auth) { gp.token = null; gpUI(); say('Session expired: tap the cloud to sign in again', 4000); break; }
+        gp.queue.shift();
+        say('Upload failed (' + (e instanceof TypeError ? 'network/blocked' : detail) + ')', 7000);
       }
     }
     gp.busy = false;
