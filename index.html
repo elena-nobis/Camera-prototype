@@ -622,7 +622,7 @@
       if (!hasAudio) say('Video without sound: microphone unavailable.');
       const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
-      const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : {});
+      const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : {});
       S.chunks = [];
       rec.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
       rec.onstop = () => {
@@ -731,7 +731,7 @@
         client_id: GP_CLIENT,
         scope: GP_SCOPE,
         callback: resp => {
-          if (!resp || resp.error) { say('Google sign-in failed'); return; }
+          if (!resp || resp.error) { say('Google sign-in failed: ' + ((resp && (resp.error_description || resp.error)) || 'no answer'), 8000); return; }
           if (google.accounts.oauth2.hasGrantedAllScopes && !google.accounts.oauth2.hasGrantedAllScopes(resp, GP_SCOPE)) {
             say('Tick the Google Photos permission box and try again', 6000);
             return;
@@ -745,12 +745,13 @@
             localStorage.setItem('gpOn', '1');
           } catch (e) { /* ok */ }
           gpUI();
-          say('Google Photos connected');
+          say('Google Photos connected. Take a photo!');
           gpFlush();
         },
-        error_callback: () => say('Sign-in cancelled')
+        error_callback: err => say('Sign-in problem: ' + ((err && (err.type || err.message)) || 'closed'), 8000)
       });
     }
+    say('Opening Google…', 2500);
     gp.client.requestAccessToken({ prompt: (gp.enabled && !gp.force) ? '' : 'consent' });
     gp.force = false;
   }
@@ -791,7 +792,13 @@
     gp.busy = true;
     while (gp.queue.length && gpValid()) {
       const item = gp.queue[0];
-      try { await gpUpload(item.blob, item.kind); gp.queue.shift(); say('Saved to Google Photos'); }
+      try {
+        const mb = (item.blob.size / 1048576).toFixed(1);
+        say('Uploading ' + (item.kind === 'video' ? 'video (' + mb + ' MB)' : 'photo') + '…', 120000);
+        await gpUpload(item.blob, item.kind);
+        gp.queue.shift();
+        say('Saved to Google Photos', 3000);
+      }
       catch (e) {
         console.error('Google Photos', e);
         const detail = String((e && e.message) || e).slice(0, 110);
@@ -802,7 +809,7 @@
           break;
         }
         gp.queue.shift();
-        say('Upload failed (' + (e instanceof TypeError ? 'network/blocked' : detail) + ')', 7000);
+        say((item.kind === 'video' ? 'Video' : 'Photo') + ' upload failed (' + (e instanceof TypeError ? 'network/blocked' : detail) + ')', 12000);
       }
     }
     gp.busy = false;
@@ -1068,4 +1075,3 @@
 </script>
 </body>
 </html>
-
