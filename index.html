@@ -226,6 +226,9 @@
         <button class="tool" id="gridBtn" type="button" aria-pressed="false" aria-label="Griglia">
           <svg viewBox="0 0 24 24"><path d="M8.5 3.5v17M15.5 3.5v17M3.5 8.5h17M3.5 15.5h17"/></svg>
         </button>
+        <button class="tool on" id="filterBtn" type="button" aria-pressed="true" aria-label="Filtro vintage">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="9.5" r="5"/><circle cx="15.5" cy="9.5" r="5"/><circle cx="12.2" cy="15" r="5"/></svg>
+        </button>
         <button class="tool" id="mirrorBtn" type="button" aria-pressed="false" aria-label="Specchio">
           <svg viewBox="0 0 24 24"><path d="M12 3.5v17" stroke-dasharray="2.2 2.6"/><path d="M9 7.5 3.8 17H9zM15 7.5 20.2 17H15z"/></svg>
         </button>
@@ -288,7 +291,7 @@
   const el = {
     stage: $('stage'), grid: $('grid'), gate: $('gate'), gateMsg: $('gateMsg'), gateBtn: $('gateBtn'),
     res: $('res'), fps: $('fps'), rec: $('rec'), timer: $('timer'),
-    gridBtn: $('gridBtn'), mirrorBtn: $('mirrorBtn'),
+    gridBtn: $('gridBtn'), mirrorBtn: $('mirrorBtn'), filterBtn: $('filterBtn'),
     zoom: $('zoomRead'), zoomKind: $('zoomKind'), dialbox: $('dialbox'), dialRot: $('dialRot'), shutter: $('shutter'),
     modeVideo: $('modeVideo'), modeFoto: $('modeFoto'), thumb: $('thumb'), flipBtn: $('flipBtn'),
     toast: $('toast'), viewer: $('viewer'), viewerMedia: $('viewerMedia'),
@@ -480,8 +483,50 @@
     const vw = vid.videoWidth, vh = vid.videoHeight;
     const r = cropRect(vw, vh);
     if (S.mirror) { c.save(); c.translate(w, 0); c.scale(-1, 1); }
+    if (vintage) c.filter = 'sepia(0.3) contrast(1.1) saturate(0.85) brightness(1.04)';
     c.drawImage(vid, r.sx, r.sy, r.sw, r.sh, 0, 0, w, h);
+    c.filter = 'none';
     if (S.mirror) c.restore();
+    if (vintage) vintageLook(c, w, h);
+  }
+
+  /* ---------- Filtro vintage: tinta calda, neri sbiaditi, bordi scuri, grana ---------- */
+  let vintage = true;
+  const grainTile = (() => {
+    const t = document.createElement('canvas');
+    t.width = t.height = 128;
+    const g = t.getContext('2d'), d = g.createImageData(128, 128);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const v = 90 + Math.random() * 120;
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+      d.data[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    return t;
+  })();
+
+  function vintageLook(c, w, h) {
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = 'rgba(255, 214, 160, 0.30)';
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'screen';
+    c.fillStyle = 'rgba(70, 48, 28, 0.14)';
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = 0.16;
+    c.translate(-Math.random() * 128, -Math.random() * 128);
+    c.fillStyle = c.createPattern(grainTile, 'repeat');
+    c.fillRect(0, 0, w + 128, h + 128);
+    c.restore();
+    c.save();
+    const r = Math.hypot(w, h) / 2;
+    const gr = c.createRadialGradient(w / 2, h / 2, r * 0.45, w / 2, h / 2, r);
+    gr.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    gr.addColorStop(1, 'rgba(20, 8, 0, 0.55)');
+    c.fillStyle = gr;
+    c.fillRect(0, 0, w, h);
+    c.restore();
   }
 
   function drawFrame() {
@@ -506,6 +551,11 @@
     el.grid.hidden = !el.grid.hidden;
     el.gridBtn.classList.toggle('on', !el.grid.hidden);
     el.gridBtn.setAttribute('aria-pressed', String(!el.grid.hidden));
+  }
+  function toggleFilter() {
+    vintage = !vintage;
+    el.filterBtn.classList.toggle('on', vintage);
+    el.filterBtn.setAttribute('aria-pressed', String(vintage));
   }
   function toggleMirror() {
     S.mirror = !S.mirror;
@@ -801,6 +851,7 @@
     else if (k === 'v') { e.preventDefault(); openViewer(); }
     else if (k === 'g') toggleGrid();
     else if (k === 'm') toggleMirror();
+    else if (k === 'f') toggleFilter();
   });
 
   window.addEventListener('keyup', e => {
@@ -850,6 +901,7 @@
   el.thumb.addEventListener('click', openViewer);
   el.gridBtn.addEventListener('click', toggleGrid);
   el.mirrorBtn.addEventListener('click', toggleMirror);
+  el.filterBtn.addEventListener('click', toggleFilter);
   el.viewer.addEventListener('click', closeViewer);
 
   buildDial();
@@ -859,3 +911,4 @@
 </script>
 </body>
 </html>
+
