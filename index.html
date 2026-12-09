@@ -139,7 +139,7 @@
   .modes { display: flex; justify-content: center; gap: 26px; font-size: 13px; font-weight: 600; letter-spacing: .08em; }
   .modes span { color: var(--muted); transition: color .15s; }
   .modes span.on { color: var(--accent); }
-  .row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .row { display: flex; justify-content: center; align-items: center; }
   .thumb, .flip {
     width: 52px; height: 52px; border-radius: 50%; padding: 0; overflow: hidden;
     border: 1.5px solid rgba(255,255,255,.28); background: #1c1c1e; display: grid; place-items: center;
@@ -168,11 +168,7 @@
       gap: 10px; justify-content: center;
     }
     .modes { flex-direction: column; align-items: center; gap: 10px; }
-    .row {
-      flex: 1; min-height: 0;
-      grid-template-columns: none; grid-template-rows: 1fr auto 1fr;
-      justify-items: center; align-items: center;
-    }
+    .row { flex: 1; min-height: 0; }
     .thumb, .flip { justify-self: center; width: 46px; height: 46px; }
     .shutter { width: 72px; height: 72px; }
     .dialbox { width: min(60%, 340px, 78vh); }
@@ -232,7 +228,7 @@
         <button class="tool" id="gpBtn" type="button" aria-pressed="false" aria-label="Google Photos">
           <svg viewBox="0 0 24 24"><path d="M7 18.5a4.2 4.2 0 0 1-.6-8.3 5.6 5.6 0 0 1 10.8 1.2 3.6 3.6 0 0 1-.4 7.1z"/><path d="M12 16v-5m-2 2 2-2 2 2"/></svg>
         </button>
-        <button class="tool on" id="filterBtn" type="button" aria-pressed="true" aria-label="Vintage filter">
+        <button class="tool on" id="filterBtn" type="button" aria-pressed="true" aria-label="Filters">
           <svg viewBox="0 0 24 24"><circle cx="9" cy="9.5" r="5"/><circle cx="15.5" cy="9.5" r="5"/><circle cx="12.2" cy="15" r="5"/></svg>
         </button>
         <button class="tool" id="mirrorBtn" type="button" aria-pressed="false" aria-label="Mirror">
@@ -250,10 +246,6 @@
         <text class="zkind" id="zoomKind" x="400" y="168" text-anchor="middle"></text>
       </svg>
     </div>
-
-    <div class="viewer" id="viewer" hidden>
-      <div class="media" id="viewerMedia"></div>
-    </div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
@@ -262,7 +254,6 @@
       <span id="modeVideo">VIDEO</span><span id="modeFoto" class="on">PHOTO</span>
     </div>
     <div class="row">
-      <button class="thumb" id="thumb" type="button" aria-label="View last photo"></button>
       <button class="shutter" id="shutter" type="button" aria-label="Shutter"><span></span></button>
     </div>
   </div>
@@ -296,8 +287,8 @@
     res: $('res'), fps: $('fps'), rec: $('rec'), timer: $('timer'),
     gridBtn: $('gridBtn'), mirrorBtn: $('mirrorBtn'), filterBtn: $('filterBtn'), gpBtn: $('gpBtn'),
     zoom: $('zoomRead'), zoomKind: $('zoomKind'), dialbox: $('dialbox'), dialRot: $('dialRot'), shutter: $('shutter'),
-    modeVideo: $('modeVideo'), modeFoto: $('modeFoto'), thumb: $('thumb'),
-    toast: $('toast'), viewer: $('viewer'), viewerMedia: $('viewerMedia'),
+    modeVideo: $('modeVideo'), modeFoto: $('modeFoto'),
+    toast: $('toast'),
     _: null
   };
 
@@ -494,15 +485,42 @@
     const vw = vid.videoWidth, vh = vid.videoHeight;
     const r = cropRect(vw, vh);
     if (S.mirror) { c.save(); c.translate(w, 0); c.scale(-1, 1); }
-    if (vintage) c.filter = 'sepia(0.45) contrast(1.12) saturate(0.8) brightness(1.04)';
+    const F = FILTERS[fIdx];
+    if (F.css) c.filter = F.css;
     c.drawImage(vid, r.sx, r.sy, r.sw, r.sh, 0, 0, w, h);
     c.filter = 'none';
     if (S.mirror) c.restore();
-    if (vintage) vintageLook(c, w, h);
+    if (F.look) F.look(c, w, h);
   }
 
   /* ---------- Filtro vintage: tinta calda, neri sbiaditi, bordi scuri, grana ---------- */
-  let vintage = true;
+  let fIdx = 1;   // 0 = originale, poi i 5 filtri (parte con Vintage)
+  function tint(c, w, h, mode, color) { c.save(); c.globalCompositeOperation = mode; c.fillStyle = color; c.fillRect(0, 0, w, h); c.restore(); }
+  function vignette(c, w, h, a) {
+    c.save();
+    const r = Math.hypot(w, h) / 2;
+    const g = c.createRadialGradient(w / 2, h / 2, r * 0.45, w / 2, h / 2, r);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    g.addColorStop(1, 'rgba(10, 5, 0, ' + a + ')');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.restore();
+  }
+  function grain(c, w, h, alpha) {
+    c.save();
+    c.globalCompositeOperation = 'overlay'; c.globalAlpha = alpha;
+    c.translate(-Math.random() * 128, -Math.random() * 128);
+    c.fillStyle = c.createPattern(grainTile, 'repeat');
+    c.fillRect(0, 0, w + 128, h + 128);
+    c.restore();
+  }
+  const FILTERS = [
+    { name: 'Original' },
+    { name: 'Vintage', css: 'sepia(0.45) contrast(1.12) saturate(0.8) brightness(1.04)', look: (c, w, h) => vintageLook(c, w, h) },
+    { name: 'Mono', css: 'grayscale(1) contrast(1.15)', look: (c, w, h) => { tint(c, w, h, 'saturation', 'rgb(0,0,0)'); grain(c, w, h, 0.12); vignette(c, w, h, 0.45); } },
+    { name: 'Cool', css: 'contrast(1.08) saturate(1.1)', look: (c, w, h) => { tint(c, w, h, 'multiply', 'rgba(150,190,255,0.28)'); tint(c, w, h, 'screen', 'rgba(0,30,60,0.10)'); vignette(c, w, h, 0.30); } },
+    { name: 'Warm', css: 'saturate(1.15) brightness(1.03)', look: (c, w, h) => { tint(c, w, h, 'multiply', 'rgba(255,185,110,0.34)'); tint(c, w, h, 'screen', 'rgba(60,20,0,0.08)'); vignette(c, w, h, 0.25); } },
+    { name: 'Fade', css: 'contrast(0.85) brightness(1.08) saturate(0.8)', look: (c, w, h) => { tint(c, w, h, 'screen', 'rgba(80,80,100,0.20)'); tint(c, w, h, 'multiply', 'rgba(255,240,230,0.16)'); grain(c, w, h, 0.08); } }
+  ];
   const grainTile = (() => {
     const t = document.createElement('canvas');
     t.width = t.height = 128;
@@ -546,7 +564,8 @@
   function drawFrame() {
     const vw = vid.videoWidth, vh = vid.videoHeight;
     const k = Math.min(1, 1280 / Math.max(vw, vh));
-    const cw = Math.round(vw * k), ch = Math.round(vh * k);
+    // Dimensioni sempre pari: il video H.264 non gradisce lati dispari
+    const cw = Math.max(2, Math.round(vw * k / 2) * 2), ch = Math.max(2, Math.round(vh * k / 2) * 2);
     if (!S.recorder && (cv.width !== cw || cv.height !== ch)) { cv.width = cw; cv.height = ch; }
     paint(ctx, cv.width, cv.height);
   }
@@ -557,7 +576,7 @@
     const dt = Math.min(0.1, (t - S.lastT) / 1000 || 0);
     S.lastT = t;
     if (S.zoomDir) stepZoom(dt);
-    if (vid.readyState >= 2 && vid.videoWidth) drawFrame();
+    if (vid.readyState >= 2 && vid.videoWidth) { drawFrame(); wcFrame(); }
   }
 
   /* ---------- Griglia e specchio ---------- */
@@ -567,9 +586,10 @@
     el.gridBtn.setAttribute('aria-pressed', String(!el.grid.hidden));
   }
   function toggleFilter() {
-    vintage = !vintage;
-    el.filterBtn.classList.toggle('on', vintage);
-    el.filterBtn.setAttribute('aria-pressed', String(vintage));
+    fIdx = (fIdx + 1) % FILTERS.length;
+    el.filterBtn.classList.toggle('on', fIdx > 0);
+    el.filterBtn.setAttribute('aria-pressed', String(fIdx > 0));
+    say('Filter: ' + FILTERS[fIdx].name, 1500);
   }
   function toggleMirror() {
     S.mirror = !S.mirror;
@@ -607,37 +627,230 @@
     if (S.mic) S.mic.getAudioTracks().forEach(t => { t.enabled = on; });
   }
 
+  /* ---------- MP4 standard (WebCodecs + muxer interno): Google Foto non accetta l'MP4 "a pezzi" di Safari ---------- */
+  const Mp4Mux = (() => {
+    const te = new TextEncoder();
+    const u8 = (...a) => Uint8Array.from(a);
+    const u16 = n => u8((n >> 8) & 255, n & 255);
+    const u32 = n => u8((n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255);
+    const cat = (...parts) => {
+      let len = 0; for (const p of parts) len += p.length;
+      const out = new Uint8Array(len); let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      return out;
+    };
+    const box = (type, ...parts) => { const body = cat(...parts); return cat(u32(body.length + 8), te.encode(type), body); };
+    const full = (type, ver, flags, ...parts) => box(type, u8(ver, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255), ...parts);
+    const zeros = n => new Uint8Array(n);
+    const MATRIX = cat(u32(0x10000), u32(0), u32(0), u32(0), u32(0x10000), u32(0), u32(0), u32(0), u32(0x40000000));
+    const desc = (tag, ...parts) => { const body = cat(...parts); return cat(u8(tag, 0x80, 0x80, 0x80, body.length), body); };
+
+    class Writer {
+      constructor(w, h) {
+        this.w = w; this.h = h;
+        this.v = []; this.vts = []; this.vkey = []; this.avcC = null;
+        this.a = []; this.asc = null; this.sr = 0;
+      }
+      addVideo(data, ts, key, description) {
+        if (description && !this.avcC) this.avcC = new Uint8Array(description.buffer ? description.buffer.slice(description.byteOffset, description.byteOffset + description.byteLength) : description);
+        this.v.push(data); this.vts.push(ts); this.vkey.push(!!key);
+      }
+      addAudio(data, description, sampleRate) {
+        if (description && !this.asc) this.asc = new Uint8Array(description.buffer ? description.buffer.slice(description.byteOffset, description.byteOffset + description.byteLength) : description);
+        this.sr = sampleRate; this.a.push(data);
+      }
+      hasAudio() { return !!(this.asc && this.a.length); }
+      finalize() {
+        if (!this.v.length || !this.avcC) throw new Error('no video data');
+        const vN = this.v.length;
+        const ticks = this.vts.map(t => Math.round(t * 0.09));
+        const vDur = [];
+        for (let i = 0; i < vN; i++) vDur.push(i < vN - 1 ? Math.max(1, ticks[i + 1] - ticks[i]) : (vN > 1 ? vDur[i - 1] : 3000));
+        const vTotal = vDur.reduce((a, b) => a + b, 0);
+        const withAudio = this.hasAudio();
+        const aN = withAudio ? this.a.length : 0;
+        const aTotal = aN * 1024;
+        const movMs = Math.round(Math.max(vTotal / 90, withAudio ? aTotal / this.sr * 1000 : 0));
+        const vBytes = this.v.reduce((s, d) => s + d.length, 0);
+        const aBytes = withAudio ? this.a.reduce((s, d) => s + d.length, 0) : 0;
+        const ftyp = box('ftyp', te.encode('isom'), u32(512), te.encode('isom'), te.encode('iso2'), te.encode('avc1'), te.encode('mp41'));
+
+        const runs = arr => { const out = []; let prev = null, c = 0; for (const x of arr) { if (x === prev) c++; else { if (prev !== null) out.push([c, prev]); prev = x; c = 1; } } if (prev !== null) out.push([c, prev]); return out; };
+        const stts = list => full('stts', 0, 0, u32(list.length), ...list.map(([c, d]) => cat(u32(c), u32(d))));
+        const dinf = box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1)));
+        const hdlr = (type, name) => full('hdlr', 0, 0, u32(0), te.encode(type), zeros(12), te.encode(name + '\0'));
+        const mdhd = (ts, dur) => full('mdhd', 0, 0, u32(0), u32(0), u32(ts), u32(dur), u16(0x55c4), u16(0));
+        const tkhd = (id, dur, vol, w, h) => full('tkhd', 0, 3, u32(0), u32(0), u32(id), u32(0), u32(dur), zeros(8), u16(0), u16(0), u16(vol), u16(0), MATRIX, u32(w * 65536), u32(h * 65536));
+        const stsz = sizes => full('stsz', 0, 0, u32(0), u32(sizes.length), ...sizes.map(s => u32(s)));
+
+        const build = (vOff, aOff) => {
+          const keys = []; this.vkey.forEach((k, i) => { if (k) keys.push(i + 1); });
+          const avc1 = box('avc1', zeros(6), u16(1), u16(0), u16(0), zeros(12), u16(this.w), u16(this.h), u32(0x480000), u32(0x480000), u32(0), u16(1), zeros(32), u16(0x18), u16(0xffff), box('avcC', this.avcC));
+          const vStbl = box('stbl', full('stsd', 0, 0, u32(1), avc1), stts(runs(vDur)),
+            full('stss', 0, 0, u32(keys.length), ...keys.map(k => u32(k))),
+            full('stsc', 0, 0, u32(1), u32(1), u32(vN), u32(1)), stsz(this.v.map(d => d.length)), full('stco', 0, 0, u32(1), u32(vOff)));
+          const vTrak = box('trak', tkhd(1, movMs, 0, this.w, this.h),
+            box('mdia', mdhd(90000, vTotal), hdlr('vide', 'VideoHandler'), box('minf', full('vmhd', 0, 1, zeros(8)), dinf, vStbl)));
+          let aTrak = new Uint8Array(0);
+          if (withAudio) {
+            const esds = full('esds', 0, 0, desc(0x03, u16(2), u8(0), desc(0x04, u8(0x40, 0x15), zeros(3), u32(0), u32(0), desc(0x05, this.asc)), desc(0x06, u8(2))));
+            const mp4a = box('mp4a', zeros(6), u16(1), zeros(8), u16(1), u16(16), u16(0), u16(0), u32(this.sr * 65536), esds);
+            const aStbl = box('stbl', full('stsd', 0, 0, u32(1), mp4a), stts([[aN, 1024]]),
+              full('stsc', 0, 0, u32(1), u32(1), u32(aN), u32(1)), stsz(this.a.map(d => d.length)), full('stco', 0, 0, u32(1), u32(aOff)));
+            aTrak = box('trak', tkhd(2, movMs, 0x100, 0, 0),
+              box('mdia', mdhd(this.sr, aTotal), hdlr('soun', 'SoundHandler'), box('minf', full('smhd', 0, 0, zeros(4)), dinf, aStbl)));
+          }
+          const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(movMs), u32(0x10000), u16(0x100), u16(0), zeros(8), MATRIX, zeros(24), u32(withAudio ? 3 : 2));
+          return box('moov', mvhd, vTrak, aTrak);
+        };
+        const moovLen = build(0, 0).length;
+        const vOff = ftyp.length + moovLen + 8;
+        const moov = build(vOff, vOff + vBytes);
+        return cat(ftyp, moov, u32(8 + vBytes + aBytes), te.encode('mdat'), ...this.v, ...(withAudio ? this.a : []));
+      }
+    }
+    return { Writer };
+  })();
+
+  const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const WANT_WC = IS_IOS || /[?&]wc=1/.test(location.search);
+
+  async function wcCodec(w, h) {
+    if (!WANT_WC || !window.VideoEncoder || !window.VideoFrame) return null;
+    for (const codec of ['avc1.4d0028', 'avc1.42001f', 'avc1.640028']) {
+      try {
+        const r = await VideoEncoder.isConfigSupported({ codec, width: w, height: h, bitrate: 4000000, framerate: 30, avc: { format: 'avc' } });
+        if (r && r.supported) return codec;
+      } catch (e) { /* prossimo */ }
+    }
+    return null;
+  }
+
+  async function startWC(codec) {
+    const w = cv.width, h = cv.height;
+    const mux = new Mp4Mux.Writer(w, h);
+    const st = { mux, active: true, t0: performance.now(), lastEnc: -1e9, n: 0, venc: null, aenc: null, ctx: null, proc: null, src: null, afr: 0 };
+    st.venc = new VideoEncoder({
+      output: (chunk, meta) => {
+        const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+        mux.addVideo(d, chunk.timestamp, chunk.type === 'key', meta && meta.decoderConfig && meta.decoderConfig.description);
+      },
+      error: e => { console.error('VideoEncoder', e); }
+    });
+    st.venc.configure({ codec, width: w, height: h, bitrate: 4000000, framerate: 30, latencyMode: 'realtime', avc: { format: 'avc' } });
+    // Audio AAC (se il browser lo permette); altrimenti il video esce senza audio
+    try {
+      const tracks = S.mic ? S.mic.getAudioTracks().filter(t => t.readyState === 'live') : [];
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (tracks.length && window.AudioEncoder && window.AudioData && AC) {
+        const ctx = new AC();
+        if (ctx.resume) await ctx.resume().catch(() => {});
+        const sr = ctx.sampleRate;
+        const cfg = { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 1, bitrate: 96000 };
+        const sup = await AudioEncoder.isConfigSupported(cfg);
+        if (sup && sup.supported) {
+          st.aenc = new AudioEncoder({
+            output: (chunk, meta) => {
+              const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+              mux.addAudio(d, meta && meta.decoderConfig && meta.decoderConfig.description, sr);
+            },
+            error: e => { console.error('AudioEncoder', e); }
+          });
+          st.aenc.configure(cfg);
+          st.ctx = ctx;
+          st.src = ctx.createMediaStreamSource(new MediaStream(tracks));
+          st.proc = ctx.createScriptProcessor(4096, 1, 1);
+          st.proc.onaudioprocess = ev => {
+            if (!st.active || !st.aenc) return;
+            const copy = new Float32Array(ev.inputBuffer.getChannelData(0));
+            const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: copy.length, numberOfChannels: 1, timestamp: Math.round(st.afr / sr * 1e6), data: copy });
+            st.afr += copy.length;
+            try { st.aenc.encode(ad); } catch (e) { /* fine */ }
+            ad.close();
+          };
+          const mute = ctx.createGain(); mute.gain.value = 0;
+          st.src.connect(st.proc); st.proc.connect(mute); mute.connect(ctx.destination);
+        } else { ctx.close().catch(() => {}); }
+      }
+    } catch (e) { console.error('audio setup', e); st.aenc = null; }
+    if (!st.aenc) say('Video without sound.', 2500);
+    S.wc = st;
+    S.recorder = { stop: () => { stopWC(); } };
+  }
+
+  function wcFrame() {
+    const st = S.wc;
+    if (!st || !st.active) return;
+    const now = performance.now();
+    if (now - st.lastEnc < 33 || st.venc.encodeQueueSize > 6) return;
+    st.lastEnc = now;
+    const vf = new VideoFrame(cv, { timestamp: Math.round((now - st.t0) * 1000) });
+    try { st.venc.encode(vf, { keyFrame: st.n % 60 === 0 }); } catch (e) { /* fine */ }
+    vf.close();
+    st.n++;
+  }
+
+  async function stopWC() {
+    const st = S.wc;
+    if (!st) return;
+    st.active = false;
+    try { if (st.proc) { st.proc.disconnect(); st.src.disconnect(); } } catch (e) { /* ok */ }
+    say('Finishing video…', 30000);
+    try {
+      await st.venc.flush();
+      if (st.aenc) await st.aenc.flush();
+      try { st.venc.close(); if (st.aenc) st.aenc.close(); } catch (e) { /* ok */ }
+      if (st.ctx) st.ctx.close().catch(() => {});
+      const bytes = st.mux.finalize();
+      S.wc = null;
+      addShot('video', new Blob([bytes], { type: 'video/mp4' }));
+    } catch (e) {
+      S.wc = null;
+      console.error(e);
+      say('Could not finish video: ' + ((e && e.message) || e), 8000);
+    }
+  }
+
   async function startRec() {
     if (S.busy || S.recorder) return;
-    if (!window.MediaRecorder) { say('This browser cannot record video.'); return; }
     S.busy = true;
     try {
-      const out = cv.captureStream(30);
-      let hasAudio = false;
-      if (S.mic) {
-        S.mic.getAudioTracks().forEach(t => {
-          if (t.readyState === 'live') { t.enabled = true; out.addTrack(t); hasAudio = true; }
-        });
-      }
-      if (!hasAudio) say('Video without sound: microphone unavailable.');
-      const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-      const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
-      const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : {});
-      S.chunks = [];
-      rec.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
-      rec.onstop = () => {
-        const type = rec.mimeType || mime || 'video/webm';
-        const blob = new Blob(S.chunks, { type });
+      let codec = null;
+      try { codec = await wcCodec(cv.width, cv.height); } catch (e) { codec = null; }
+      if (codec) {
+        setMic(true);
+        await startWC(codec);
+      } else {
+        if (!window.MediaRecorder) { say('This browser cannot record video.'); return; }
+        const out = cv.captureStream(30);
+        let hasAudio = false;
+        if (S.mic) {
+          S.mic.getAudioTracks().forEach(t => {
+            if (t.readyState === 'live') { t.enabled = true; out.addTrack(t); hasAudio = true; }
+          });
+        }
+        if (!hasAudio) say('Video without sound: microphone unavailable.');
+        const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+        const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+        const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : {});
         S.chunks = [];
-        if (blob.size) addShot('video', blob);
-      };
-      rec.start(1000);
-      S.recorder = rec;
+        rec.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
+        rec.onstop = () => {
+          const type = rec.mimeType || mime || 'video/webm';
+          const blob = new Blob(S.chunks, { type });
+          S.chunks = [];
+          if (blob.size) addShot('video', blob);
+        };
+        rec.start(1000);
+        S.recorder = rec;
+      }
       S.recStart = Date.now();
       setModeUI(true);
       el.timer.textContent = '00:00';
       S.recTick = setInterval(() => { el.timer.textContent = fmtTime(Date.now() - S.recStart); }, 250);
     } catch (e) {
+      console.error(e);
+      S.recorder = null; S.wc = null;
       setMic(false);
       say('Could not start recording.');
     } finally {
@@ -654,20 +867,16 @@
     setModeUI(false);
   }
 
-  /* ---------- Scatto: una pressione foto, due video ---------- */
+  /* ---------- Scatto: Spazio = foto, V = video (inizia / ferma) ---------- */
   function onShutter() {
     if (S.busy) return;
-    if (S.recorder) {
-      clearTimeout(tapTimer); tapTimer = 0;
-      stopRec();
-      return;
-    }
-    if (tapTimer) {
-      clearTimeout(tapTimer); tapTimer = 0;
-      startRec();
-      return;
-    }
-    tapTimer = setTimeout(() => { tapTimer = 0; takePhoto(); }, DOUBLE_MS);
+    if (S.recorder) { stopRec(); return; }
+    takePhoto();
+  }
+
+  function toggleVideo() {
+    if (S.busy) return;
+    if (S.recorder) stopRec(); else startRec();
   }
 
   /* ---------- Salvataggio e miniatura ---------- */
@@ -843,113 +1052,9 @@
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
-  function setThumb(kind, url) {
-    el.thumb.textContent = '';
-    let n;
-    if (kind === 'photo') {
-      n = document.createElement('img');
-      n.alt = '';
-      n.src = url;
-    } else {
-      n = document.createElement('video');
-      n.muted = true; n.playsInline = true; n.preload = 'metadata';
-      n.src = url + '#t=0.1';
-    }
-    el.thumb.append(n);
-  }
-
   function addShot(kind, blob) {
-    const url = URL.createObjectURL(blob);
-    shots.unshift({ url, blob, kind });
-    while (shots.length > MAX_SHOTS) {
-      const old = shots.pop();
-      URL.revokeObjectURL(old.url);
-    }
-    setThumb(kind, url);
     say(kind === 'photo' ? 'Photo taken' : 'Video recorded');
     if (autoSave) deliver(blob, kind);
-  }
-
-  /* ---------- Visualizzatore dell'ultima foto o video ---------- */
-  const V = { open: false, index: 0 };
-
-  function clearViewerMedia() {
-    const old = el.viewerMedia.querySelector('video');
-    if (old) { old.pause(); old.removeAttribute('src'); old.load(); }
-    el.viewerMedia.textContent = '';
-  }
-
-  function renderViewer() {
-    const item = shots[V.index];
-    if (!item) { closeViewer(); return; }
-    clearViewerMedia();
-    let m;
-    if (item.kind === 'photo') {
-      m = document.createElement('img');
-      m.alt = 'Photo';
-      m.src = item.url;
-    } else {
-      m = document.createElement('video');
-      m.src = item.url;
-      m.controls = false;
-      m.loop = true;
-      m.tabIndex = -1;
-      m.playsInline = true;
-      m.autoplay = true;
-    }
-    el.viewerMedia.append(m);
-    if (item.kind === 'video') m.play().catch(() => {});
-  }
-
-  function openViewer() {
-    if (!shots.length) { say('Nothing captured yet'); return; }
-    S.zoomDir = 0;
-    V.open = true;
-    V.index = 0;
-    el.viewer.hidden = false;
-    renderViewer();
-  }
-
-  function closeViewer() {
-    V.open = false;
-    clearViewerMedia();
-    el.viewer.hidden = true;
-  }
-
-  function saveCurrent() {
-    const item = shots[V.index];
-    if (item) save(item.blob, item.kind);
-  }
-
-  function viewerKey(e) {
-    const k = e.key;
-    if (k === 'Escape' || k === 'v' || k === 'V') { e.preventDefault(); closeViewer(); return; }
-    if (k === 'ArrowLeft') { e.preventDefault(); V.index = Math.min(shots.length - 1, V.index + 1); renderViewer(); return; }
-    if (k === 'ArrowRight') { e.preventDefault(); V.index = Math.max(0, V.index - 1); renderViewer(); return; }
-    if (e.code === 'Space' || k === ' ') {
-      e.preventDefault();
-      const v = el.viewerMedia.querySelector('video');
-      if (v && !e.repeat) { if (v.paused) v.play().catch(() => {}); else v.pause(); }
-    }
-  }
-
-  /* ---------- Uscita ---------- */
-  function exitCamera() {
-    clearTimeout(tapTimer); tapTimer = 0;
-    closeViewer();
-    stopRec();
-    stopStream();
-    if (S.mic) { S.mic.getTracks().forEach(t => t.stop()); S.mic = null; }
-    S.zoomDir = 0;
-    S.running = false;
-    if (S.wake) { S.wake.release().catch(() => {}); S.wake = null; }
-    vid.srcObject = null;
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    el.gateMsg.textContent = 'Camera closed.';
-    el.gateMsg.classList.remove('err');
-    el.gateBtn.textContent = 'Restart';
-    el.gateBtn.hidden = false;
-    el.gate.hidden = false;
   }
 
   /* ---------- Avvio automatico e cambio camera ---------- */
@@ -1004,14 +1109,12 @@
       if ((isSpace(e) || e.key === 'Enter') && !el.gateBtn.hidden) { e.preventDefault(); if (!e.repeat) begin(); }
       return;
     }
-    if (V.open) { viewerKey(e); return; }
-    if (e.key === 'Escape') { e.preventDefault(); exitCamera(); return; }
     if (isPlus(e)) { e.preventDefault(); S.zoomDir = 1; return; }
     if (isMinus(e)) { e.preventDefault(); S.zoomDir = -1; return; }
-    if (isSpace(e)) { e.preventDefault(); if (!e.repeat) onShutter(); return; }
+    if (isSpace(e)) { e.preventDefault(); if (!e.repeat && !S.busy) takePhoto(); return; }
     if (e.repeat) return;
     const k = e.key.toLowerCase();
-    if (k === 'v') { e.preventDefault(); openViewer(); }
+    if (k === 'v') { e.preventDefault(); toggleVideo(); }
     else if (k === 'g') toggleGrid();
     else if (k === 'm') toggleMirror();
     else if (k === 'f') toggleFilter();
@@ -1061,12 +1164,10 @@
 
   el.gateBtn.addEventListener('click', begin);
   el.shutter.addEventListener('click', onShutter);
-  el.thumb.addEventListener('click', openViewer);
   el.gridBtn.addEventListener('click', toggleGrid);
   el.mirrorBtn.addEventListener('click', toggleMirror);
   el.filterBtn.addEventListener('click', toggleFilter);
   el.gpBtn.addEventListener('click', gpConnect);
-  el.viewer.addEventListener('click', closeViewer);
 
   buildDial();
   showZoom();
