@@ -620,7 +620,7 @@
         });
       }
       if (!hasAudio) say('Video without sound: microphone unavailable.');
-      const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
       const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : {});
       S.chunks = [];
@@ -809,7 +809,9 @@
           break;
         }
         gp.queue.shift();
-        say((item.kind === 'video' ? 'Video' : 'Photo') + ' upload failed (' + (e instanceof TypeError ? 'network/blocked' : detail) + ')', 12000);
+        const fmt = (item.blob.type || '?').split(';')[0] + ' ' + (item.blob.size / 1048576).toFixed(1) + 'MB';
+        say((item.kind === 'video' ? 'Video' : 'Photo') + ' upload failed [' + fmt + '] ' + (e instanceof TypeError ? 'network/blocked' : detail) + (item.kind === 'video' ? ' - saved to Downloads instead' : ''), 14000);
+        if (item.kind === 'video') downloadFile(item.blob, item.kind);
       }
     }
     gp.busy = false;
