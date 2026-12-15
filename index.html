@@ -276,7 +276,9 @@
 
   const DOUBLE_MS = 320;     // finestra per la doppia pressione
   const ZOOM_RATE = 0.8;     // velocità zoom (scala logaritmica, per secondo)
-  const ZOOM_STEP = 1.6;     // salto di zoom a ogni pressione di + o - (1.6 = +60%). Più alto = zoom più forte
+  const ZOOM_EASE = 9;       // morbidezza dell'animazione: più basso = più lenta e dolce, più alto = più scattante
+  const ZOOM_HOLD_S = 0.25;  // dopo quanti secondi di pressione lo zoom diventa continuo
+  const ZOOM_STEP = 1.6;    // salto di zoom a ogni pressione di + o - (1.6 = +60%). Più alto = zoom più forte
   const DIGITAL_MAX = 6;     // zoom massimo se la fotocamera non ha zoom proprio
   const MAX_SHOTS = 24;
   const DIAL_K = 38;         // gradi di quadrante per ogni raddoppio dello zoom
@@ -297,7 +299,7 @@
     running: false, starting: false, stream: null, track: null, mic: null,
     facing: 'environment', mirror: false,
     hw: null, zoom: 1, minZoom: 1, maxZoom: DIGITAL_MAX, applied: null, pendingHw: false,
-    zoomDir: 0, lastT: 0,
+    zoomDir: 0, zoomHeld: 0, zoomTarget: null, lastT: 0,
     recorder: null, chunks: [], busy: false, recStart: 0, recTick: 0,
     wake: null
   };
@@ -365,9 +367,7 @@
   }
 
   function setZoomTo(v) {
-    S.zoom = Math.min(S.maxZoom, Math.max(S.minZoom, v));
-    showZoom();
-    pushHw();
+    S.zoomTarget = Math.min(S.maxZoom, Math.max(S.minZoom, v));
     pokeDial();
   }
 
@@ -440,6 +440,7 @@
     } else {
       S.hw = null; S.minZoom = 1; S.maxZoom = DIGITAL_MAX; S.zoom = 1; S.applied = null;
     }
+    S.zoomTarget = null;
     updateInfo(set);
     buildDial();
     showZoom();
@@ -477,7 +478,20 @@
 
   /* Salto di zoom a ogni singola pressione (utile con i pulsanti Bluetooth, che mandano un tocco brevissimo) */
   function jumpZoom(factor) {
-    S.zoom = Math.min(S.maxZoom, Math.max(S.minZoom, S.zoom * factor));
+    const base = S.zoomTarget || S.zoom;   // tocchi ravvicinati si sommano
+    S.zoomTarget = Math.min(S.maxZoom, Math.max(S.minZoom, base * factor));
+    pokeDial();
+  }
+
+  /* Avvicina lo zoom al valore richiesto con un movimento morbido (in scala logaritmica, come il quadrante) */
+  function easeZoom(dt) {
+    const goal = S.zoomTarget;
+    const diff = Math.log(goal) - Math.log(S.zoom);
+    if (Math.abs(diff) < 0.002) {
+      S.zoom = goal; S.zoomTarget = null;
+    } else {
+      S.zoom = Math.exp(Math.log(S.zoom) + diff * (1 - Math.exp(-ZOOM_EASE * dt)));
+    }
     showZoom();
     pushHw();
     pokeDial();
@@ -656,7 +670,15 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t - S.lastT) / 1000 || 0);
     S.lastT = t;
-    if (S.zoomDir) stepZoom(dt);
+    if (S.zoomDir) {
+      /* tocco breve = salto morbido; tenuto premuto oltre ZOOM_HOLD_S = zoom continuo */
+      S.zoomHeld += dt;
+      if (S.zoomHeld > ZOOM_HOLD_S) { S.zoomTarget = null; stepZoom(dt); }
+      else if (S.zoomTarget) easeZoom(dt);
+    } else {
+      S.zoomHeld = 0;
+      if (S.zoomTarget) easeZoom(dt);
+    }
     if (vid.readyState >= 2 && vid.videoWidth) { drawFrame(); wcFrame(); }
   }
 
