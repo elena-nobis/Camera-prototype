@@ -276,6 +276,7 @@
 
   const DOUBLE_MS = 320;     // finestra per la doppia pressione
   const ZOOM_RATE = 0.8;     // velocità zoom (scala logaritmica, per secondo)
+  const ZOOM_STEP = 1.6;     // salto di zoom a ogni pressione di + o - (1.6 = +60%). Più alto = zoom più forte
   const DIGITAL_MAX = 6;     // zoom massimo se la fotocamera non ha zoom proprio
   const MAX_SHOTS = 24;
   const DIAL_K = 38;         // gradi di quadrante per ogni raddoppio dello zoom
@@ -469,6 +470,14 @@
   function stepZoom(dt) {
     const z = S.zoom * Math.exp(S.zoomDir * ZOOM_RATE * dt);
     S.zoom = Math.min(S.maxZoom, Math.max(S.minZoom, z));
+    showZoom();
+    pushHw();
+    pokeDial();
+  }
+
+  /* Salto di zoom a ogni singola pressione (utile con i pulsanti Bluetooth, che mandano un tocco brevissimo) */
+  function jumpZoom(factor) {
+    S.zoom = Math.min(S.maxZoom, Math.max(S.minZoom, S.zoom * factor));
     showZoom();
     pushHw();
     pokeDial();
@@ -1181,8 +1190,8 @@
       if ((isSpace(e) || e.key === 'Enter') && !el.gateBtn.hidden) { e.preventDefault(); if (!e.repeat) begin(); }
       return;
     }
-    if (isPlus(e)) { e.preventDefault(); S.zoomDir = 1; return; }
-    if (isMinus(e)) { e.preventDefault(); S.zoomDir = -1; return; }
+    if (isPlus(e)) { e.preventDefault(); if (!e.repeat) jumpZoom(ZOOM_STEP); S.zoomDir = 1; return; }
+    if (isMinus(e)) { e.preventDefault(); if (!e.repeat) jumpZoom(1 / ZOOM_STEP); S.zoomDir = -1; return; }
     if (isSpace(e)) { e.preventDefault(); if (!e.repeat && !S.busy) takePhoto(); return; }
     if (e.repeat) return;
     const k = e.key.toLowerCase();
